@@ -6,7 +6,7 @@ tweaks to types and names.
 
 from typing import Any, Dict, List, Literal, Optional, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class ZoneFlagsModel(BaseModel):
@@ -123,6 +123,14 @@ class ZonesModel(BaseModel):
     elements: List[ZoneModel]
     global_schedules: GlobalSchedulesModel = Field(..., alias="globalSchedules")
     controller_parameters: ControllerParametersModel = Field(..., alias="controllerParameters")
+
+    @field_validator("elements", mode="before")
+    @classmethod
+    def remove_null_elements(cls, value: Any) -> Any:
+        """Drop null placeholders from the Roth API's zone list."""
+        if isinstance(value, list):
+            return [zone for zone in value if zone is not None]
+        return value
 
 
 class ParamsModel(BaseModel):

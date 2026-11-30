@@ -1,9 +1,30 @@
 import asyncio
+import json
 
 import pytest
+from pydantic import ValidationError
 
-from pytouchlinesl.client.models import GlobalScheduleModel
+from pytouchlinesl.client.models import GlobalScheduleModel, ModuleModel
 from pytouchlinesl.zone import Zone
+
+from .fake_client import data_dir
+
+
+def test_module_response_with_null_zone():
+    payload = json.loads((data_dir / "module.json").read_text())
+    expected_zones = ModuleModel.model_validate(payload).zones.elements
+    payload["zones"]["elements"].insert(1, None)
+
+    assert ModuleModel.model_validate(payload).zones.elements == expected_zones
+
+
+@pytest.mark.parametrize("elements", [None, {}, [False]])
+def test_module_response_with_invalid_zones(elements):
+    payload = json.loads((data_dir / "module.json").read_text())
+    payload["zones"]["elements"] = elements
+
+    with pytest.raises(ValidationError, match=r"zones\.elements"):
+        ModuleModel.model_validate(payload)
 
 
 @pytest.mark.asyncio

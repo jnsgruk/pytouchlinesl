@@ -30,6 +30,10 @@ class BaseClient(ABC):
         """Return a specific module, by ID, that's associated with the authenticated account."""
         pass
 
+    async def set_operating_mode(self, module_id: str, menu_id: int, value: int) -> None:
+        """Request a controller-wide operating mode."""
+        raise NotImplementedError
+
     @abstractmethod
     async def set_zone_temperature(
         self, module_id: str, mode_id: int, zone_id: int, temperature: float

@@ -106,6 +106,43 @@ class RothAPI(BaseClient):
 
         return ModuleModel(**resp)
 
+    async def set_operating_mode(self, module_id: str, menu_id: int, value: int) -> None:
+        """Request a new mode using the operating mode item in the installer menu."""
+        path = f"/users/{await self.user_id()}/modules/{module_id}/menu/MI"
+        menu = await self._authed_get(path, headers={})
+        match menu:
+            case {"status": "success", "data": {"elements": list(elements)}}:
+                pass
+            case _:
+                raise RothAPIError(200, "Installer menu is unavailable")
+
+        # The read-side controllerMode.menuId points to the writable type-111 menu item.
+        for element in elements:
+            match element:
+                case {
+                    "id": item_id,
+                    "type": 111,
+                    "menuType": "MI",
+                    "access": True,
+                    "params": {"options": list(options)},
+                } if item_id == menu_id:
+                    if element.get("duringChange") not in (None, "f", False):
+                        raise RothAPIError(200, "Operating mode change already pending")
+                    if any(
+                        isinstance(option, dict) and option.get("value") == value
+                        for option in options
+                    ):
+                        break
+        else:
+            raise RothAPIError(200, "Operating mode is not available in the installer menu")
+
+        result = await self._authd_post(f"{path}/ido/{menu_id}", headers={}, data={"value": value})
+        if isinstance(result, dict) and (
+            ("status" in result and result["status"] != "success")
+            or ("message" in result and "status" not in result)
+        ):
+            raise RothAPIError(200, "Roth did not accept the operating mode change")
+
     async def set_zone_temperature(
         self, module_id: str, mode_id: int, zone_id: int, temperature: float
     ):
@@ -199,8 +236,7 @@ class RothAPI(BaseClient):
 
         async with aiohttp.ClientSession() as session:
             req = await session.post(f"{API_URL}{url}", headers=headers, json=json)
-
-        resp = await req.json()
+            resp = await req.json()
 
         if not req.ok:
             raise RothAPIError(status=req.status, data=resp)

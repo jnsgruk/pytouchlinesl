@@ -24,11 +24,25 @@ Typical usage:
 """
 
 import time
+from enum import IntEnum
 
 from pytouchlinesl.client import BaseClient
-from pytouchlinesl.client.models import GlobalScheduleModel, ModuleModel
-from pytouchlinesl.client.models.models import AccountModuleModel
+from pytouchlinesl.client.models import (
+    AccountModuleModel,
+    ControllerModeModel,
+    GlobalScheduleModel,
+    ModuleModel,
+)
 from pytouchlinesl.zone import Zone
+
+
+class OperatingMode(IntEnum):
+    """Controller-wide operating modes as reported by the Roth API."""
+
+    NORMAL = 0
+    HOLIDAY = 1
+    ECONOMY = 2
+    COMFORT = 3
 
 
 class Module:
@@ -88,6 +102,36 @@ class Module:
         self._last_fetched = 0
         self._zones = []
         self._schedules = []
+
+    async def _operating_mode_controller(self, *, refresh: bool) -> ControllerModeModel | None:
+        parameters = (await self._data(refresh=refresh)).zones.controller_parameters
+        controller = parameters.controller_mode if parameters is not None else None
+        return controller if controller is not None and controller.type == 108 else None
+
+    async def supports_operating_mode(self, *, refresh: bool = False) -> bool:
+        """Return whether the module advertises an operating mode control."""
+        controller = await self._operating_mode_controller(refresh=refresh)
+        return controller is not None and controller.menu_id is not None and controller.menu_id > 0
+
+    async def operating_mode(self, *, refresh: bool = False) -> OperatingMode | None:
+        """Return the cached operating mode, or None if missing or unrecognised."""
+        controller = await self._operating_mode_controller(refresh=refresh)
+        if controller is None or controller.value is None:
+            return None
+        try:
+            return OperatingMode(controller.value)
+        except ValueError:
+            return None
+
+    async def set_operating_mode(self, mode: OperatingMode) -> None:
+        """Request a controller-wide mode without editing any zone settings."""
+        if not isinstance(mode, OperatingMode):
+            raise TypeError("mode must be an OperatingMode")
+        controller = await self._operating_mode_controller(refresh=False)
+        if controller is None or controller.menu_id is None or controller.menu_id <= 0:
+            raise NotImplementedError("Module does not advertise an operating mode control")
+        await self._client.set_operating_mode(self.id, controller.menu_id, mode.value)
+        self.invalidate_cache()
 
     async def zones(self, *, include_off: bool = False, refresh: bool = False) -> list[Zone]:
         """Return a list of zones, optionally including those which are disabled.

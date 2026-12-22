@@ -15,6 +15,7 @@ systems. It does not have complete coverage of the API, and currently provides t
 - List modules associated with an account
 - Get details of individual zones
 - Get details of global heating schedules
+- Read and change the operating mode of a supported module
 - Set a constant target temperature for a zone
 - Assign a zone to a specific global schedule
 
@@ -73,6 +74,28 @@ if __name__ == "__main__":
     asyncio.set_event_loop(asyncio.new_event_loop())
     asyncio.run(touchlinesl_example())
 ```
+
+### Controller operating mode
+
+`OperatingMode` has four members: `NORMAL`, `HOLIDAY`, `ECONOMY`, and `COMFORT`.
+The mode applies to all zones on the module. Holiday, Economy, and Comfort use the
+preset temperatures configured on the controller, without changing the zone schedules.
+Selecting Normal resumes each zone's own settings.
+
+```python
+from pytouchlinesl import OperatingMode
+
+mode = await module.operating_mode(refresh=True)
+if await module.supports_operating_mode():
+    await module.set_operating_mode(OperatingMode.HOLIDAY)
+    # When you want to resume each zone's own settings:
+    await module.set_operating_mode(OperatingMode.NORMAL)
+```
+
+The getter uses the module cache by default and returns `None` when the mode is missing
+or unknown. The setter requires an accessible Operating mode item in the installer
+menu; PIN-protected controls are not supported. A successful request invalidates the
+cache, but the controller can take time to report the new mode.
 
 ## Contributing / Hacking
 

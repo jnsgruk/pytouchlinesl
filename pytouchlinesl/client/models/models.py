@@ -109,20 +109,30 @@ class ControllerModeModel(BaseModel):
     type: int
     txt_id: int = Field(..., alias="txtId")
     icon_id: int = Field(..., alias="iconId")
-    value: int
-    menu_id: int = Field(..., alias="menuId")
+    value: int | None = None
+    menu_id: int | None = Field(None, alias="menuId")
 
 
 class ControllerParametersModel(BaseModel):
-    controller_mode: ControllerModeModel = Field(..., alias="controllerMode")
-    global_schedules_number: Dict[str, Any] = Field(..., alias="globalSchedulesNumber")
+    controller_mode: ControllerModeModel | None = Field(None, alias="controllerMode")
+    global_schedules_number: Dict[str, Any] = Field(
+        default_factory=dict, alias="globalSchedulesNumber"
+    )
+
+    @field_validator("controller_mode", mode="before")
+    @classmethod
+    def empty_controller_mode(cls, value: Any) -> Any:
+        """Treat an empty controller mode object as missing."""
+        return None if value == {} else value
 
 
 class ZonesModel(BaseModel):
     transaction_time: str
     elements: List[ZoneModel]
     global_schedules: GlobalSchedulesModel = Field(..., alias="globalSchedules")
-    controller_parameters: ControllerParametersModel = Field(..., alias="controllerParameters")
+    controller_parameters: ControllerParametersModel | None = Field(
+        None, alias="controllerParameters"
+    )
 
     @field_validator("elements", mode="before")
     @classmethod

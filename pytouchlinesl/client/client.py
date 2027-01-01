@@ -106,9 +106,8 @@ class RothAPI(BaseClient):
 
         return ModuleModel(**resp)
 
-    async def set_operating_mode(self, module_id: str, menu_id: int, value: int) -> None:
-        """Request a new mode using the operating mode item in the installer menu."""
-        path = f"/users/{await self.user_id()}/modules/{module_id}/menu/MI"
+    async def _operating_mode_item(self, path: str, menu_id: int) -> tuple[set[int], bool]:
+        """Return the accessible item's values and whether a change is pending."""
         menu = await self._authed_get(path, headers={})
         match menu:
             case {"status": "success", "data": {"elements": list(elements)}}:
@@ -126,14 +125,27 @@ class RothAPI(BaseClient):
                     "access": True,
                     "params": {"options": list(options)},
                 } if item_id == menu_id:
-                    if element.get("duringChange") not in (None, "f", False):
-                        raise RothAPIError(200, "Operating mode change already pending")
-                    if any(
-                        isinstance(option, dict) and option.get("value") == value
+                    values = {
+                        option["value"]
                         for option in options
-                    ):
-                        break
-        else:
+                        if isinstance(option, dict) and type(option.get("value")) is int
+                    }
+                    return values, element.get("duringChange") not in (None, "f", False)
+        return set(), False
+
+    async def operating_mode_values(self, module_id: str, menu_id: int) -> set[int]:
+        """Return writable values without attempting an operating mode change."""
+        path = f"/users/{await self.user_id()}/modules/{module_id}/menu/MI"
+        values, _ = await self._operating_mode_item(path, menu_id)
+        return values
+
+    async def set_operating_mode(self, module_id: str, menu_id: int, value: int) -> None:
+        """Request a new mode using the operating mode item in the installer menu."""
+        path = f"/users/{await self.user_id()}/modules/{module_id}/menu/MI"
+        values, pending = await self._operating_mode_item(path, menu_id)
+        if pending:
+            raise RothAPIError(200, "Operating mode change already pending")
+        if value not in values:
             raise RothAPIError(200, "Operating mode is not available in the installer menu")
 
         result = await self._authd_post(f"{path}/ido/{menu_id}", headers={}, data={"value": value})

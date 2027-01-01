@@ -86,16 +86,16 @@ Selecting Normal resumes each zone's own settings.
 from pytouchlinesl import OperatingMode
 
 mode = await module.operating_mode(refresh=True)
-if await module.supports_operating_mode():
+if OperatingMode.HOLIDAY in await module.writable_operating_modes():
     await module.set_operating_mode(OperatingMode.HOLIDAY)
-    # When you want to resume each zone's own settings:
-    await module.set_operating_mode(OperatingMode.NORMAL)
 ```
 
 The getter uses the module cache by default and returns `None` when the mode is missing
-or unknown. The setter requires an accessible Operating mode item in the installer
-menu; PIN-protected controls are not supported. A successful request invalidates the
-cache, but the controller can take time to report the new mode.
+or unknown. `supports_operating_mode()` only checks whether the module advertises a
+control. `writable_operating_modes()` checks the installer menu for accessible options;
+PIN-protected controls are not supported. The setter checks access again before writing.
+A successful request invalidates the cache, but the controller can take time to report
+the new mode.
 
 ## Contributing / Hacking
 

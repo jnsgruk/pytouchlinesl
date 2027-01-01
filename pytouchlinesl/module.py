@@ -113,6 +113,20 @@ class Module:
         controller = await self._operating_mode_controller(refresh=refresh)
         return controller is not None and controller.menu_id is not None and controller.menu_id > 0
 
+    async def writable_operating_modes(
+        self, *, refresh: bool = False
+    ) -> tuple[OperatingMode, ...]:
+        """Return known modes offered by the accessible installer-menu item.
+
+        The menu is fetched when a control is advertised. A pending write does not
+        change the offered modes. API and transport errors propagate to the caller.
+        """
+        controller = await self._operating_mode_controller(refresh=refresh)
+        if controller is None or controller.menu_id is None or controller.menu_id <= 0:
+            return ()
+        values = await self._client.operating_mode_values(self.id, controller.menu_id)
+        return tuple(mode for mode in OperatingMode if mode.value in values)
+
     async def operating_mode(self, *, refresh: bool = False) -> OperatingMode | None:
         """Return the cached operating mode, or None if missing or unrecognised."""
         controller = await self._operating_mode_controller(refresh=refresh)

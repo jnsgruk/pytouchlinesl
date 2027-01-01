@@ -138,6 +138,24 @@ def transport(monkeypatch):
     return session, entry, Response
 
 
+@pytest.mark.parametrize("access", [True, False])
+async def test_writable_modes(client, snapshot, monkeypatch, transport, access):
+    session, entry, _ = transport
+    snapshot["zones"]["controllerParameters"]["controllerMode"]["menuId"] = entry["id"]
+    api = RothAPI("user", "password")
+    monkeypatch.setattr(
+        api, "module", AsyncMock(return_value=ModuleModel.model_validate(snapshot))
+    )
+    module = Module(client=api, module_data=(await client.modules())[0])
+    entry["access"] = access
+    entry["params"]["options"] = [{"value": 3}, {"value": 99}, {"value": 0}]
+    assert await module.supports_operating_mode()
+    expected = (OperatingMode.NORMAL, OperatingMode.COMFORT) if access else ()
+    assert await module.writable_operating_modes() == expected
+    session.get.assert_awaited_once()
+    assert session.post.await_count == 1  # Authentication only, no write.
+
+
 @pytest.mark.parametrize("value", list(range(4)))
 async def test_write_http_contract(transport, value):
     session, _, _ = transport

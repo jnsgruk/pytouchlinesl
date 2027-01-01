@@ -30,6 +30,10 @@ class BaseClient(ABC):
         """Return a specific module, by ID, that's associated with the authenticated account."""
         pass
 
+    async def operating_mode_values(self, module_id: str, menu_id: int) -> set[int]:
+        """Return writable operating mode values, if supported by the client."""
+        return set()
+
     async def set_operating_mode(self, module_id: str, menu_id: int, value: int) -> None:
         """Request a controller-wide operating mode."""
         raise NotImplementedError
